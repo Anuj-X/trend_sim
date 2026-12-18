@@ -1,4 +1,6 @@
-"""Creates sample_data.csv: 3 years of fake monthly business data."""
+"""Creates data/sample_data.csv: 3 years of fake monthly business data."""
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -19,5 +21,6 @@ df = pd.DataFrame({
     "customers": customers,
     "marketing_spend": marketing.round(0),
 })
-df.to_csv("sample_data.csv", index=False)
+Path("data").mkdir(exist_ok=True)
+df.to_csv("data/sample_data.csv", index=False)
 print(df.head())
