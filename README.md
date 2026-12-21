@@ -20,13 +20,18 @@ pytest
 app.py            UI only (Streamlit)
 src/data.py       load, clean and validate the CSV
 src/forecast.py   baseline forecast with a likely range
+src/costs.py      splits costs into fixed and per-customer parts
+src/scenarios.py  what-if levers (price change)
+src/metrics.py    profit-and-loss and comparison numbers
+docs/model.md     the formulas and assumptions behind scenarios
 tests/            pytest tests
 data/             sample data (fake)
 ```
 
-Your CSV needs a `month` column (e.g. `2024-01-01`) plus numeric columns, with at least 12 months of data (24+ recommended).
+Your CSV needs a `month` column (e.g. `2024-01-01`) plus numeric columns, with at least 12 months of data (24+ recommended). Price scenarios also need `revenue`, `customers` and `costs` columns (`marketing_spend` is optional).
 
 ## Status
 - v0.1: upload CSV, baseline forecast with range
 - v0.2: code split into `src/`, data validation, tests
-- Next: price lever and baseline vs scenario chart
+- v0.3: price-change scenario with baseline vs scenario chart, profit and payback
+- Next: marketing and new-product levers

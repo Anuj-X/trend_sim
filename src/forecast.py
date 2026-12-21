@@ -33,3 +33,23 @@ def summarize(sims: pd.DataFrame, low_q: float = 0.10, high_q: float = 0.90) -> 
         "mid": sims.median(axis=1),
         "high": sims.quantile(high_q, axis=1),
     })
+
+
+def baseline_drivers(df: pd.DataFrame, periods: int = 12, n_sims: int = 300) -> pd.DataFrame:
+    """The 'change nothing' business, as the drivers a scenario can modify.
+
+    Columns: customers, price (revenue per customer), marketing_spend.
+    Uses the median forecast path. Customers and revenue are forecast separately,
+    price is derived from them, and marketing is held flat at the last-12-month average.
+    """
+    customers = summarize(run_forecast(df["customers"], periods, n_sims))["mid"]
+    revenue = summarize(run_forecast(df["revenue"], periods, n_sims))["mid"]
+    if (customers <= 0).any():
+        raise ValueError("The customer forecast reaches zero or below, so a price cannot be derived.")
+
+    marketing = df["marketing_spend"].tail(12).mean() if "marketing_spend" in df.columns else 0.0
+    return pd.DataFrame({
+        "customers": customers,
+        "price": revenue / customers,
+        "marketing_spend": marketing,
+    })
