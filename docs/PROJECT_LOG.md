@@ -94,7 +94,7 @@ Design rule: the tool must not look more certain than it is. Past data can predi
 
 ### Decisions made
 - Keep the engine (`src/`) free of any Streamlit code so it can be tested and the UI swapped later.
-- Model business drivers, not just a multiplier on the forecast (see v0.3 plan).
+- Model business drivers, not just a multiplier on the forecast (formulas now in `docs/model.md`).
 - Keep this log in the repo at `docs/PROJECT_LOG.md`; README stays short and public-facing.
 
 ### Problems hit and fixes
@@ -105,7 +105,7 @@ Design rule: the tool must not look more certain than it is. Past data can predi
 ### Next session starts with
 1. Run `git status`. Confirm v0.2 is pushed and merged ("working tree clean", "up to date with origin/main"). If not: branch `refactor/src-layout`, commit, push, open a pull request, merge, then `git checkout main` and `git pull`.
 2. Commit this log: `git add docs/PROJECT_LOG.md`, commit, push.
-3. Start v0.3 (plan below).
+3. Start v0.3 (done, see the 2026-12-21 entry).
 
 ---
 
@@ -149,7 +149,7 @@ Both need `(.venv)` active. Git commands do not.
 |---|---|---|
 | v0.1 | Upload, baseline forecast, chart | Done |
 | v0.2 | `src/` refactor, validation, tests | Done |
-| **v0.3** | `docs/model.md` formulas, price lever, baseline vs scenario chart, profit and break-even | **Next** |
+| v0.3 | `docs/model.md` formulas, price lever, baseline vs scenario chart, profit and payback | Done |
 | **v0.4** | Marketing and new-product levers, combined scenario builder | **Next** |
 | v0.5 | Monte Carlo risk and probability of profit | Todo |
 | v0.6 | Backtesting (hide last 6-12 months, compare), save and compare scenarios, export | Todo |
