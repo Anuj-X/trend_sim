@@ -1,5 +1,7 @@
 # Trend Simulator
 
+![Tests](https://github.com/Anuj-X/trend-sim/actions/workflows/tests.yml/badge.svg)
+
 Upload past business data, forecast the next year, and test "what-if" ideas.
 
 ## Run it
