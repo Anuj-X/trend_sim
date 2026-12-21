@@ -9,7 +9,7 @@ A running record of what was done each session and what comes next.
 
 ## Quick context (paste this into a new chat to resume)
 
-I'm building a business trend and scenario simulator in Python and Streamlit. The user uploads past monthly business data; the tool forecasts the next year (baseline) and then simulates "what-if" ideas (price change, marketing, new product) against that baseline, with Monte Carlo risk ranges. Stack: Python, pandas, statsmodels (ETS model), Plotly, Streamlit, pytest. Code is split into `app.py` (UI only) and `src/` (data.py, forecast.py, costs.py, scenarios.py, metrics.py), with formulas documented in `docs/model.md`. v0.1 (baseline), v0.2 (refactor, validation, tests) and v0.3 (price lever with cost model and profit comparison) are done; 35 pytest tests pass. Next is v0.4: marketing and new-product levers. GitHub repo: `<paste your repo link here>`.
+I'm building a business trend and scenario simulator in Python and Streamlit. The user uploads past monthly business data; the tool forecasts the next year (baseline) and then simulates "what-if" ideas (price change, marketing, new product) against that baseline, with Monte Carlo risk ranges. Stack: Python, pandas, statsmodels (ETS model), Plotly, Streamlit, pytest. Code is split into `app.py` (UI only) and `src/` (data.py, forecast.py, costs.py, scenarios.py, metrics.py), with formulas documented in `docs/model.md`. v0.1 (baseline), v0.2 (refactor, validation, tests) and v0.3 (price lever with cost model and profit comparison) are done; 35 pytest tests pass. Next is v0.4: marketing and new-product levers. GitHub repo: https://github.com/Anuj-X/trend_sim (tests run automatically with GitHub Actions).
 
 ---
 
@@ -33,7 +33,7 @@ I'm building a business trend and scenario simulator in Python and Streamlit. Th
 
 ---
 
-## 2026-12-21: v0.3 price lever
+## 2026-12-21: v0.3 price lever and CI
 
 ### Done
 - Merged v0.2 and started v0.3 on branch `feature/price-lever`.
@@ -45,6 +45,7 @@ I'm building a business trend and scenario simulator in Python and Streamlit. Th
 - **`app.py`:** two tabs. Baseline forecast (as before) and Price change scenario: sliders for price change and start month, elasticity input with an explanatory tooltip, editable cost assumptions, baseline vs scenario chart (profit or revenue), four headline numbers.
 - **Tests:** 20 new tests in `tests/test_scenarios.py`. Total **35 passed**.
 - Checked the app headlessly: no errors, scenario numbers respond to the inputs.
+- **CI:** added `.github/workflows/tests.yml`. On every push to `main` and every pull request, GitHub installs Python 3.13 and `requirements-dev.txt` on a clean machine and runs `pytest`. Merged via PR #3 (`chore/add-ci`). Result: green tick on the commit and a green "Tests | passing" badge at the top of the README.
 
 ### Key result on the sample data
 +10% price with elasticity -1.2: revenue -1.9%, customers -10.8%, profit about +47,000 over 12 months (revenue falls but profit rises because fewer customers also means lower variable cost). At elasticity -3 the same price rise loses money (about -18,600), and at -4 about -85,000. The outcome depends heavily on the elasticity assumption, which is why Monte Carlo later turns it into a range.
@@ -57,13 +58,15 @@ I'm building a business trend and scenario simulator in Python and Streamlit. Th
 - Scenario columns required: `revenue`, `customers`, `costs`. `marketing_spend` is optional.
 
 ### Problems hit and fixes
-- Nothing blocking. Note: customers and revenue are forecast separately, so the derived price can wobble month to month. Accepted for now; listed under known limits in `docs/model.md`.
+- The README badge first showed as a broken image: the URL used the wrong repo name (`trend-sim` instead of `trend_sim`). The badge URL must match the exact GitHub username and repo name. Fixed by editing the README.
+- Dot-folders such as `.github` are safest created by typing the full path (`.github/workflows/tests.yml`) as the file name in VS Code, not by downloading them.
+- Nothing else blocking. Note: customers and revenue are forecast separately, so the derived price can wobble month to month. Accepted for now; listed under known limits in `docs/model.md`.
 
 ### Next session starts with
-1. Run `git status` on `main` and confirm v0.3 is merged and pushed.
+1. Run `git checkout main` and `git pull`, then `git status`, and confirm everything is merged and up to date.
 2. Commit this log.
-3. Set up GitHub Actions to run `pytest` on every push (about 15 minutes), then add the badge to the README.
-4. Start v0.4 (plan below).
+3. Optional: delete the merged branches on GitHub (`refactor/src-layout`, `feature/price-lever`, `chore/add-ci`).
+4. Start v0.4 (plan below). First settle the open decision on where "cost per new customer" comes from.
 
 ---
 
@@ -135,7 +138,7 @@ trend-sim/
 ```
 
 **Run the app:** `streamlit run app.py`
-**Run the tests:** `pytest`
+**Run the tests:** `pytest` (they also run automatically on GitHub for every push and pull request)
 Both need `(.venv)` active. Git commands do not.
 
 ---
@@ -152,7 +155,7 @@ Both need `(.venv)` active. Git commands do not.
 | v0.6 | Backtesting (hide last 6-12 months, compare), save and compare scenarios, export | Todo |
 | v1.0 | Deploy on Streamlit Community Cloud, README screenshot or demo GIF | Todo |
 
-Also to do: GitHub Actions workflow to run tests on every push (with a README badge), and GitHub Issues and milestones to track the roadmap. Once milestones exist, link to them here instead of maintaining this table.
+Also to do: GitHub Issues and milestones to track the roadmap. (GitHub Actions CI with README badge: done.) Once milestones exist, link to them here instead of maintaining this table.
 
 ---
 
