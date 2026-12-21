@@ -9,7 +9,7 @@ A running record of what was done each session and what comes next.
 
 ## Quick context (paste this into a new chat to resume)
 
-I'm building a business trend and scenario simulator in Python and Streamlit. The user uploads past monthly business data; the tool forecasts the next year (baseline) and then simulates "what-if" ideas (price change, marketing, new product) against that baseline, with Monte Carlo risk ranges. Stack: Python, pandas, statsmodels (ETS model), Plotly, Streamlit, pytest. Code is split into `app.py` (UI only) and `src/` (data.py, forecast.py). v0.1 and v0.2 are done. Next is v0.3: price lever. GitHub repo: `<paste your repo link here>`.
+I'm building a business trend and scenario simulator in Python and Streamlit. The user uploads past monthly business data; the tool forecasts the next year (baseline) and then simulates "what-if" ideas (price change, marketing, new product) against that baseline, with Monte Carlo risk ranges. Stack: Python, pandas, statsmodels (ETS model), Plotly, Streamlit, pytest. Code is split into `app.py` (UI only) and `src/` (data.py, forecast.py, costs.py, scenarios.py, metrics.py), with formulas documented in `docs/model.md`. v0.1 (baseline), v0.2 (refactor, validation, tests) and v0.3 (price lever with cost model and profit comparison) are done; 35 pytest tests pass. Next is v0.4: marketing and new-product levers. GitHub repo: `<paste your repo link here>`.
 
 ---
 
@@ -30,6 +30,40 @@ I'm building a business trend and scenario simulator in Python and Streamlit. Th
 ### Next session starts with
 1.
 ```
+
+---
+
+## 2026-12-21: v0.3 price lever
+
+### Done
+- Merged v0.2 and started v0.3 on branch `feature/price-lever`.
+- **`docs/model.md`:** wrote down every formula and assumption (drivers, P&L, price lever, cost split, known limits).
+- **`src/forecast.py`:** added `baseline_drivers()`. Forecasts `customers` and `revenue` separately (median path), derives `price = revenue / customers`, holds `marketing_spend` flat at the last-12-month average.
+- **`src/costs.py`:** `estimate_costs()` fits `costs = fixed + variable_per_customer x customers` on history. Sample data gives fixed about 6,746 and about 54.08 per customer, R² 0.995. Falls back safely if customers never change.
+- **`src/scenarios.py`:** `apply_price_change(drivers, price_change, elasticity, start)`. From the start month: `price x (1+p)` and `customers x (1+p)^elasticity`. Rejects invalid inputs (price change at or below -100%, positive elasticity, start out of range). Never modifies the baseline.
+- **`src/metrics.py`:** `project_pnl()` (revenue, variable costs, fixed costs, marketing, profit per month), `totals()`, and `payback_month()` (first month from which cumulative extra profit stays above zero).
+- **`app.py`:** two tabs. Baseline forecast (as before) and Price change scenario: sliders for price change and start month, elasticity input with an explanatory tooltip, editable cost assumptions, baseline vs scenario chart (profit or revenue), four headline numbers.
+- **Tests:** 20 new tests in `tests/test_scenarios.py`. Total **35 passed**.
+- Checked the app headlessly: no errors, scenario numbers respond to the inputs.
+
+### Key result on the sample data
++10% price with elasticity -1.2: revenue -1.9%, customers -10.8%, profit about +47,000 over 12 months (revenue falls but profit rises because fewer customers also means lower variable cost). At elasticity -3 the same price rise loses money (about -18,600), and at -4 about -85,000. The outcome depends heavily on the elasticity assumption, which is why Monte Carlo later turns it into a range.
+
+### Decisions made
+- **Costs:** estimate the fixed/variable split from history, show it in an editable "Cost assumptions" box, show R² so users know when to distrust it. Assume `costs` excludes `marketing_spend`.
+- **Elasticity:** the user enters it directly (default -1.2) with a tooltip guide. It is an assumption, not learned from the data.
+- **Demand curve:** constant elasticity `(1+p)^e`, not linear. +10% at -1.2 gives -10.8% customers (not -12%) and stays sensible for large price changes.
+- **Scenario tab uses the median baseline** only; uncertainty comes in v0.5.
+- Scenario columns required: `revenue`, `customers`, `costs`. `marketing_spend` is optional.
+
+### Problems hit and fixes
+- Nothing blocking. Note: customers and revenue are forecast separately, so the derived price can wobble month to month. Accepted for now; listed under known limits in `docs/model.md`.
+
+### Next session starts with
+1. Run `git status` on `main` and confirm v0.3 is merged and pushed.
+2. Commit this log.
+3. Set up GitHub Actions to run `pytest` on every push (about 15 minutes), then add the badge to the README.
+4. Start v0.4 (plan below).
 
 ---
 
@@ -76,7 +110,7 @@ Design rule: the tool must not look more certain than it is. Past data can predi
 
 ```
 trend-sim/
-├── app.py                  UI only
+├── app.py                  UI only (two tabs)
 ├── generate_data.py        makes data/sample_data.csv
 ├── pytest.ini
 ├── requirements.txt
@@ -84,9 +118,20 @@ trend-sim/
 ├── README.md
 ├── .gitignore
 ├── data/sample_data.csv
-├── docs/PROJECT_LOG.md
-├── src/{__init__,data,forecast}.py
-└── tests/{test_data,test_forecast}.py
+├── docs/
+│   ├── PROJECT_LOG.md
+│   └── model.md            formulas and assumptions
+├── src/
+│   ├── __init__.py
+│   ├── data.py             load, clean, validate CSV
+│   ├── forecast.py         baseline forecast, baseline drivers
+│   ├── costs.py            fixed / per-customer cost split
+│   ├── scenarios.py        levers (price change so far)
+│   └── metrics.py          P&L, totals, payback month
+└── tests/
+    ├── test_data.py
+    ├── test_forecast.py
+    └── test_scenarios.py
 ```
 
 **Run the app:** `streamlit run app.py`
@@ -102,7 +147,7 @@ Both need `(.venv)` active. Git commands do not.
 | v0.1 | Upload, baseline forecast, chart | Done |
 | v0.2 | `src/` refactor, validation, tests | Done |
 | **v0.3** | `docs/model.md` formulas, price lever, baseline vs scenario chart, profit and break-even | **Next** |
-| v0.4 | Marketing and new-product levers | Todo |
+| **v0.4** | Marketing and new-product levers, combined scenario builder | **Next** |
 | v0.5 | Monte Carlo risk and probability of profit | Todo |
 | v0.6 | Backtesting (hide last 6-12 months, compare), save and compare scenarios, export | Todo |
 | v1.0 | Deploy on Streamlit Community Cloud, README screenshot or demo GIF | Todo |
@@ -111,21 +156,25 @@ Also to do: GitHub Actions workflow to run tests on every push (with a README ba
 
 ---
 
-## v0.3 plan
+## v0.4 plan
 
-1. **Write `docs/model.md`** with the business formulas:
-   - `revenue = customers x price x purchases per customer`
-   - `profit = revenue - variable costs - fixed costs - marketing - new-idea costs`
-   - **Price lever:** price goes up, customers drop by elasticity x the price change. Default elasticity is -1.2 (a 10% price rise cuts volume by about 12%), adjustable by the user.
-2. **Build `src/scenarios.py`:** the price lever as a function taking the baseline and assumptions and returning the scenario forecast.
-3. **Build `src/metrics.py`:** revenue, profit and break-even month.
-4. **Update the app:** sidebar slider for price change, input for elasticity, chart of baseline vs scenario.
-5. **Add tests:** a 0% price change equals the baseline; higher elasticity means a bigger demand drop.
-6. **Commit on a branch** `feature/price-lever`, open a pull request, merge.
+Goal: add the marketing lever and the new-product lever, and let the user combine all levers (price, marketing, product) into one scenario.
 
-### Open decisions for the start of v0.3
-- Which columns the profit calculation uses. The sample data has `revenue`, `costs`, `customers`, `marketing_spend`; we need to decide how costs split into fixed and variable.
-- Whether the user enters elasticity directly, or the tool shows a guided default with an explanation.
+1. **Shared ramp helper.** New ideas don't deliver instantly. Add a small function that turns "starts in month N, reaches full effect after R months" into a 0 to 1 multiplier per month. Reuse it in both levers (and optionally in the price lever later).
+2. **Marketing lever** (`src/scenarios.py`): extra monthly spend buys extra customers with a delay and diminishing returns.
+   `extra_customers = (extra_spend / cost_per_new_customer) x ramp`, with returns shrinking as spend grows.
+3. **New-product lever:** launch month, one-off launch cost, ramp-up months, expected monthly revenue at maturity, and its margin. This is where `payback_month()` becomes meaningful, because there is an upfront cost to recover.
+4. **Combine levers:** apply them in sequence to the baseline drivers (price, then marketing, then product), so one scenario can hold several ideas.
+5. **App:** replace the single price tab with a "Scenario builder" tab where each lever sits in its own expander with an on/off switch. Keep the baseline tab.
+6. **Update `docs/model.md`** with the new formulas and assumptions before or while coding.
+7. **Tests:** zero extra spend equals baseline; ramp multiplier goes 0 to 1 and never exceeds 1; more spend never reduces customers; launch cost shows up in the first month; combining levers equals applying them one after another.
+8. **Branch** `feature/marketing-product-levers`, pull request, merge.
+
+### Open decisions for the start of v0.4
+- Where "cost per new customer" comes from. Options: a user input with a guided default (say, last-12-month marketing spend divided by customers gained), or regress customers on past marketing (usually too noisy). Leaning toward an input with a default.
+- Diminishing-returns shape: a simple square-root or saturation curve, kept easy to explain.
+- For the new product: does it add its own customers or just revenue? Leaning toward revenue and margin only, to keep it simple.
+- Whether the price lever should also get a ramp (customers react gradually) for consistency.
 
 ---
 
