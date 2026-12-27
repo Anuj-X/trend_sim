@@ -9,7 +9,7 @@ A running record of what was done each session and what comes next.
 
 ## Quick context (paste this into a new chat to resume)
 
-I'm building a business trend and scenario simulator in Python and Streamlit. The user uploads past monthly business data; the tool forecasts the next year (baseline) and then simulates "what-if" ideas (price change, marketing, new product) against that baseline, with Monte Carlo risk ranges. Stack: Python, pandas, statsmodels (ETS model), Plotly, Streamlit, pytest. Code is split into `app.py` (UI only) and `src/` (data.py, forecast.py, costs.py, scenarios.py, metrics.py), with formulas documented in `docs/model.md`. v0.1 (baseline), v0.2 (refactor, validation, tests) and v0.3 (price lever with cost model and profit comparison) are done; 35 pytest tests pass. Next is v0.4: marketing and new-product levers. GitHub repo: https://github.com/Anuj-X/trend_sim (tests run automatically with GitHub Actions).
+I'm building a business trend and scenario simulator in Python and Streamlit. The user uploads past monthly business data; the tool forecasts the next year (baseline) and then simulates "what-if" ideas (price change, marketing, new product) against that baseline, with Monte Carlo risk ranges. Stack: Python, pandas, statsmodels (ETS model), Plotly, Streamlit, pytest. Code is split into `app.py` (UI only) and `src/` (data.py, forecast.py, costs.py, scenarios.py, metrics.py), with formulas documented in `docs/model.md`. v0.1 (baseline), v0.2 (refactor, validation, tests), v0.3 (price lever with cost model and profit comparison) and v0.4 (marketing and new-product levers, combined Scenario builder tab) are done; 74 pytest tests pass. Next is v0.5: Monte Carlo risk ranges. GitHub repo: https://github.com/Anuj-X/trend_sim (tests run automatically with GitHub Actions).
 
 ---
 
@@ -30,6 +30,47 @@ I'm building a business trend and scenario simulator in Python and Streamlit. Th
 ### Next session starts with
 1.
 ```
+
+---
+
+## 2026-12-27: v0.4 marketing and product levers
+
+### Done
+- **Ramp helper** (`ramp_multiplier` in `src/scenarios.py`): turns "starts in month s, full effect after R months" into a 0 to 1 multiplier per month. Used by the marketing and product levers.
+- **Marketing lever** (`apply_marketing`): extra monthly spend (paid immediately) wins extra customers with a ramp-up delay and diminishing returns: `extra customers = ramp x (extra_spend / cost_per_customer) / (1 + extra_spend / half_efficiency_spend)`.
+- **New-product lever** (`apply_product`): launch month, monthly revenue once mature, margin, one-off launch cost, optional running cost, ramp-up. Adds its own revenue, variable costs, fixed costs and a one-off cost.
+- **`build_scenario()`** combines levers in a fixed order: price, then marketing, then product.
+- **`src/costs.py`:** `estimate_marketing_cost_per_customer()` gives the default cost per new customer (last-12-month marketing spend / customers served).
+- **`src/metrics.py`:** P&L now has product revenue, one-off costs and extra fixed costs; added `return_per_unit_spend()` (profit added per 1.00 of extra marketing, net of the spend).
+- **`app.py`:** the price tab became a **Scenario builder** tab with three ideas, each in an expander with an on/off switch; chart of baseline vs scenario; four headline numbers; a table of each idea alone vs all together; a blue note showing the marketing return.
+- **`docs/model.md`** rewritten with all formulas and assumptions, including the ramp, marketing and product sections.
+- **Tests:** 39 new tests in `tests/test_levers.py`. Total **74 passed**, also green in GitHub Actions. Merged via PR #4 (`feature/marketing-product-levers`).
+- README edited by hand (project layout and status), keeping the CI badge.
+
+### Key results on the sample data (12 months)
+- Price +10% at elasticity -1.2: +47,165 profit.
+- Marketing +1,000/month at the default cost per customer of 5.41: about +45,400 profit, 3.79 profit per 1.00 spent. At a cost of 20 per customer it is roughly break-even; at 40 it loses money; break-even is somewhere around 25 to 30.
+- All three ideas together: +115,498 profit. Ideas interact, so the parts don't add up to the total.
+
+### Decisions made
+- **Cost per new customer:** an editable input with a calculated default, not learned from data. Regression of customers on past marketing spend was rejected: R² was 0.00 on the sample data and is usually too noisy on 1 to 3 years of monthly data.
+- **The default is optimistic** (it treats every customer as won by marketing and uses an average cost), so the app shows the profit added per 1.00 spent next to the inputs.
+- **Diminishing returns:** efficiency is `1 / (1 + extra_spend / half_efficiency_spend)`, with the half-efficiency spend defaulting to the baseline monthly marketing spend. Editable.
+- **The product adds only its own revenue**, with no cannibalisation of existing sales (listed under known limits).
+- The price lever keeps an immediate reaction (no ramp).
+- Lever order is price, marketing, product, so marketing's extra customers pay the new price.
+
+### Problems hit and fixes
+- **Blue marketing note is misleading.** It always ends with "A very high figure usually means the cost per new customer is set too low", even when the result is negative (a test with cost per customer of 1000 showed -0.97 with that sentence). **To fix in v0.5:** make the wording depend on the result (loses money, roughly break-even, or profit per 1.00), show the break-even cost per customer, and show the optimism caution only when the entered cost is at or below the calculated default.
+- **GitHub Actions warning (yellow, not a failure):** Node.js 20 is deprecated, and `actions/checkout@v4` and `actions/setup-python@v5` are being forced onto Node 24. Tests are unaffected. **To do:** bump the action versions in `.github/workflows/tests.yml`, checking each action's current version first.
+- The v0.4 zip left out `README.md` on purpose, because replacing it would have overwritten the CI badge. Be careful when copying files over the top of hand-edited ones.
+
+### Next session starts with
+1. `git checkout main`, `git pull`, `git status`: confirm up to date and clean.
+2. Commit this log.
+3. Fix the blue marketing note (small, goes into the v0.5 update).
+4. Bump the GitHub Actions versions (housekeeping).
+5. Start v0.5 (plan below).
 
 ---
 
@@ -129,12 +170,13 @@ trend-sim/
 │   ├── data.py             load, clean, validate CSV
 │   ├── forecast.py         baseline forecast, baseline drivers
 │   ├── costs.py            fixed / per-customer cost split
-│   ├── scenarios.py        levers (price change so far)
-│   └── metrics.py          P&L, totals, payback month
+│   ├── scenarios.py        levers: price, marketing, product, ramp-up, build_scenario
+│   └── metrics.py          P&L, totals, payback month, marketing return
 └── tests/
     ├── test_data.py
     ├── test_forecast.py
-    └── test_scenarios.py
+    ├── test_scenarios.py
+    └── test_levers.py
 ```
 
 **Run the app:** `streamlit run app.py`
@@ -150,34 +192,33 @@ Both need `(.venv)` active. Git commands do not.
 | v0.1 | Upload, baseline forecast, chart | Done |
 | v0.2 | `src/` refactor, validation, tests | Done |
 | v0.3 | `docs/model.md` formulas, price lever, baseline vs scenario chart, profit and payback | Done |
-| **v0.4** | Marketing and new-product levers, combined scenario builder | **Next** |
-| v0.5 | Monte Carlo risk and probability of profit | Todo |
+| v0.4 | Marketing and new-product levers, combined scenario builder | Done |
+| **v0.5** | Monte Carlo risk and probability of profit; fix the blue marketing note | **Next** |
 | v0.6 | Backtesting (hide last 6-12 months, compare), save and compare scenarios, export | Todo |
 | v1.0 | Deploy on Streamlit Community Cloud, README screenshot or demo GIF | Todo |
 
-Also to do: GitHub Issues and milestones to track the roadmap. (GitHub Actions CI with README badge: done.) Once milestones exist, link to them here instead of maintaining this table.
+Also to do: bump GitHub Actions versions (Node 20 warning), and GitHub Issues and milestones to track the roadmap. (GitHub Actions CI with README badge: done.) Once milestones exist, link to them here instead of maintaining this table.
 
 ---
 
-## v0.4 plan
+## v0.5 plan
 
-Goal: add the marketing lever and the new-product lever, and let the user combine all levers (price, marketing, product) into one scenario.
+Goal: turn single-number results into ranges. Instead of "+115,498 profit", show "median +90,000, 10 to 90% range -20,000 to +190,000, 78% chance the ideas beat doing nothing".
 
-1. **Shared ramp helper.** New ideas don't deliver instantly. Add a small function that turns "starts in month N, reaches full effect after R months" into a 0 to 1 multiplier per month. Reuse it in both levers (and optionally in the price lever later).
-2. **Marketing lever** (`src/scenarios.py`): extra monthly spend buys extra customers with a delay and diminishing returns.
-   `extra_customers = (extra_spend / cost_per_new_customer) x ramp`, with returns shrinking as spend grows.
-3. **New-product lever:** launch month, one-off launch cost, ramp-up months, expected monthly revenue at maturity, and its margin. This is where `payback_month()` becomes meaningful, because there is an upfront cost to recover.
-4. **Combine levers:** apply them in sequence to the baseline drivers (price, then marketing, then product), so one scenario can hold several ideas.
-5. **App:** replace the single price tab with a "Scenario builder" tab where each lever sits in its own expander with an on/off switch. Keep the baseline tab.
-6. **Update `docs/model.md`** with the new formulas and assumptions before or while coding.
-7. **Tests:** zero extra spend equals baseline; ramp multiplier goes 0 to 1 and never exceeds 1; more spend never reduces customers; launch cost shows up in the first month; combining levers equals applying them one after another.
-8. **Branch** `feature/marketing-product-levers`, pull request, merge.
+1. **New module `src/montecarlo.py`.** Run N simulations (default 1,000). Each run draws a possible baseline future and a possible value for each uncertain assumption, builds the scenario and records the totals.
+2. **Baseline uncertainty:** reuse the simulated futures from the ETS model (they already exist in `run_forecast`), instead of only the median path.
+3. **Assumption uncertainty:** elasticity, cost per new customer, product mature revenue and launch cost become ranges around the user's value.
+4. **Paired comparison:** judge each run's scenario against the baseline from the *same* draw, so forecast noise doesn't swamp the effect of the idea.
+5. **Outputs:** median and 10 to 90% range of extra profit, chance the scenario beats the baseline, chance the product pays back within the horizon, and a histogram of outcomes.
+6. **App:** an "uncertainty" control per idea, a "Run risk simulation" section in the Scenario builder, and the new charts.
+7. **Fix the blue marketing note** (see the 2026-12-27 entry).
+8. **Update `docs/model.md`**, then **tests:** a fixed seed gives the same result; zero uncertainty reproduces the single-number result; probabilities lie between 0 and 1; wider uncertainty gives a wider spread.
+9. **Branch** `feature/monte-carlo`, pull request, merge.
 
-### Open decisions for the start of v0.4
-- Where "cost per new customer" comes from. Options: a user input with a guided default (say, last-12-month marketing spend divided by customers gained), or regress customers on past marketing (usually too noisy). Leaning toward an input with a default.
-- Diminishing-returns shape: a simple square-root or saturation curve, kept easy to explain.
-- For the new product: does it add its own customers or just revenue? Leaning toward revenue and margin only, to keep it simple.
-- Whether the price lever should also get a ramp (customers react gradually) for consistency.
+### Open decisions for the start of v0.5
+- How the user states uncertainty: simple levels (low, medium, high) or explicit ranges per assumption. Leaning toward levels, with ranges shown in plain words.
+- Baseline noise: the customers and revenue simulations are independent, so a price derived from them wobbles too much. Options: simulate customers only and keep the median price path, or find a better way to pair them. Leaning toward customers only.
+- Speed: 1,000 runs of the full P&L should stay fast; vectorise with numpy if needed.
 
 ---
 
